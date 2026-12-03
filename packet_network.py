@@ -7,10 +7,14 @@ import scipy as sp
 import math
 
 
-def packet_network_constructor(nodes, links, env_states, transition_matrix, energy_sets, flows):
+def packet_network_constructor(nodes, links, env_states, transition_matrix, energy_sets, flows, success_prob):
     network = nx.DiGraph()
     l = len(env_states)
-    transition_matrix = np.array(transition_matrix)     
+
+    ##########Transition matrix checks##########
+    transition_matrix = np.asarray(transition_matrix, dtype=float)
+    if transition_matrix.ndim != 2:
+         raise ValueError("Transition matrix must be two dimensional") 
     if transition_matrix.shape[0] != transition_matrix.shape[1]:
         raise ValueError(f"{transition_matrix!r} must be a square matrix")
     if (transition_matrix < 0).any():
@@ -19,6 +23,9 @@ def packet_network_constructor(nodes, links, env_states, transition_matrix, ener
         raise ValueError(f"Rows of the transition matrix must sum to 1.")
     if transition_matrix.shape[0] != l or transition_matrix.shape[1] != l:
         raise ValueError(f"Each dimension of transition_matrix must be equal to the number of environment states.")
+
+
+    ##########Environment state checks##########
     if len(env_states) != len(set(env_states)):
          raise ValueError("Each environment state must correspond to a unique nonnegative integer")
     if set(env_states) != set(range(0, l)):
@@ -42,13 +49,13 @@ def packet_network_constructor(nodes, links, env_states, transition_matrix, ener
         
     
     
-    
+    ##########energy constraint checks###########
     for name, energy_constr in nodes.items():
         if energy_constr < 0: 
              raise ValueError("Nodal energy constraints must be nonnegative.")
         network.add_node(name, energy_constr = energy_constr)
 
-
+###########link checks##########
     for initial_node, end_node in links:
         if initial_node not in nodes:
             raise ValueError(f"Node {initial_node!r} not in node set, so the link is invalid")
@@ -60,7 +67,7 @@ def packet_network_constructor(nodes, links, env_states, transition_matrix, ener
             raise ValueError(f"Link {(initial_node, end_node)!r} already exists in the network")
         network.add_edge(initial_node, end_node)
 
-
+##########flow checks##########
     for name, name_dict in flows.items():
          source = name_dict["source"]
          destination = name_dict["destination"]
@@ -84,7 +91,7 @@ def packet_network_constructor(nodes, links, env_states, transition_matrix, ener
          if reward_env_states != set(env_states):
                        raise ValueError("Reward environment states must equal environmnent states")
          
-              
+##########deadline checks###########
          for d in ttd:
               if not isinstance(ttd[d], int) or not ttd[d] > 0:
                    raise ValueError("Time-till-deadlines must be positive integers")
@@ -96,18 +103,24 @@ def packet_network_constructor(nodes, links, env_states, transition_matrix, ener
                    raise ValueError("Arrival rates must be nonnegative")
 
     network.graph["flows"] = flows
-
-
-         
-
+###########success probability checks##########
+    if set(success_prob.keys()) != set(links):
+         raise ValueError("Links in success_prob do not match with the links of the graph")
+    for link, state_dict in success_prob.items():
+        if set(state_dict.keys()) != set(env_states):
+            raise ValueError("Middle dictionary keys in success_prob do not equal env_states")
+        for env_state, energy_dict in state_dict.items():
+            if set(energy_dict.keys()) != set(energy_sets[env_state]):
+                 raise ValueError(f"The keys of {energy_dict!r} in success_prob do not match with the possible energy levels in its environment state")
+            if energy_dict[0] != 0:
+                 raise ValueError(f"Energy level 0 in {energy_dict!r} does not have success probability 0")
+            if not all(0 <= x <= 1 for x in list(energy_dict.values())):
+                 raise ValueError("There is a success probability that is not between 0 and 1")
+        network.edges[link]["success_prob"] = state_dict
               
-        
-         
               
-    
-         
-
-    
+              
+              
 
     return network
 
@@ -118,7 +131,7 @@ def packet_network_constructor(nodes, links, env_states, transition_matrix, ener
 
 
 
-if __name__ == "__main__":
+if __name__ == "__main__":Ra
     M= np.array([[0.9, 0.1],
               [0.5, 0.5]])
     G = packet_network_constructor({"A": 5.0, "B": math.inf, "C": 3.0}, [("A", "B"), ("B", "C")], [0, 1] , M, {0: [0, 1, 2], 1: [0, 1]})
