@@ -6,24 +6,28 @@ import scipy as sp
 
 import math
 
+def transition_matrix_check(P):
+     P = np.asarray(P, dtype=float)
+     if P.ndim != 2:
+        raise ValueError("Transition matrix must be two dimensional") 
+     if P.shape[0] != P.shape[1]:
+        raise ValueError("Transition_matrix must be a square matrix")
+     if (P < 0).any():
+        raise ValueError("Entries of the transition matrix must be nonnegative.")
+     if not np.allclose(P.sum(axis=1), 1.0):
+        raise ValueError("Rows of the transition matrix must sum to 1.")
+     return P
+
 
 def packet_network_constructor(nodes, links, env_states, transition_matrix, energy_sets, flows, success_prob):
     network = nx.DiGraph()
     l = len(env_states)
 
-    ##########Transition matrix checks##########
-    transition_matrix = np.asarray(transition_matrix, dtype=float)
-    if transition_matrix.ndim != 2:
-         raise ValueError("Transition matrix must be two dimensional") 
-    if transition_matrix.shape[0] != transition_matrix.shape[1]:
-        raise ValueError(f"{transition_matrix!r} must be a square matrix")
-    if (transition_matrix < 0).any():
-        raise ValueError(f"Entries of the transition matrix must be nonnegative.")
-    if not np.allclose(transition_matrix.sum(axis=1), 1.0):
-        raise ValueError(f"Rows of the transition matrix must sum to 1.")
-    if transition_matrix.shape[0] != l or transition_matrix.shape[1] != l:
-        raise ValueError(f"Each dimension of transition_matrix must be equal to the number of environment states.")
+    ##########Transition matrix check function
+    transition_matrix = transition_matrix_check(transition_matrix)
 
+    if transition_matrix.shape[0] != l or transition_matrix.shape[1] != l:
+            raise ValueError("Each dimension of transition_matrix must be equal to the number of environment states.")
 
     ##########Environment state checks##########
     if len(env_states) != len(set(env_states)):
@@ -118,11 +122,30 @@ def packet_network_constructor(nodes, links, env_states, transition_matrix, ener
                  raise ValueError("There is a success probability that is not between 0 and 1")
         network.edges[link]["success_prob"] = state_dict
               
-              
-              
-              
 
     return network
+
+
+
+
+##########Stationary Probabilities Calculator##########
+
+def stationary_distribution(P):
+    P =  transition_matrix_check(P)
+    l = P.shape[0]
+    A = P.T - np.eye(l)
+    A[l-1] = [1]*l
+    if np.linalg.matrix_rank(A) < l:
+         raise ValueError("Matrix does not have full rank")
+    b = np.zeros(l)
+    b[-1] = 1
+    result = np.linalg.solve(A, b)
+    return result
+
+
+     
+     
+
 
 
         
@@ -131,7 +154,7 @@ def packet_network_constructor(nodes, links, env_states, transition_matrix, ener
 
 
 
-if __name__ == "__main__":Ra
+#if __name__ == "__main__":Ra
     M= np.array([[0.9, 0.1],
               [0.5, 0.5]])
     G = packet_network_constructor({"A": 5.0, "B": math.inf, "C": 3.0}, [("A", "B"), ("B", "C")], [0, 1] , M, {0: [0, 1, 2], 1: [0, 1]})
