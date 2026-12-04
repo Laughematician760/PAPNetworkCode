@@ -30,13 +30,11 @@ def packet_network_constructor(nodes, links, env_states, transition_matrix, ener
             raise ValueError("Each dimension of transition_matrix must be equal to the number of environment states.")
 
     ##########Environment state checks##########
-    if len(env_states) != len(set(env_states)):
-         raise ValueError("Each environment state must correspond to a unique nonnegative integer")
     if set(env_states) != set(range(0, l)):
          raise ValueError("environment states must be equal to 0, ..., len(env_states) - 1")
     for state in env_states:
-        if not isinstance(state, int) or state < 0:
-             raise ValueError("Environment states must be nonnegative integers")
+        if not isinstance(state, int):
+             raise ValueError("Environment states must be integers")
         if state not in energy_sets:
             raise ValueError(f"State {state!r} does not have an associated energy set.")
         if len(energy_sets[state]) == 0:
@@ -107,6 +105,7 @@ def packet_network_constructor(nodes, links, env_states, transition_matrix, ener
                    raise ValueError("Arrival rates must be nonnegative")
 
     network.graph["flows"] = flows
+
 ###########success probability checks##########
     if set(success_prob.keys()) != set(links):
          raise ValueError("Links in success_prob do not match with the links of the graph")
@@ -154,7 +153,7 @@ def stationary_distribution(P):
 
 
 
-#if __name__ == "__main__":Ra
+if __name__ == "__main__":
     M= np.array([[0.9, 0.1],
               [0.5, 0.5]])
     G = packet_network_constructor({"A": 5.0, "B": math.inf, "C": 3.0}, [("A", "B"), ("B", "C")], [0, 1] , M, {0: [0, 1, 2], 1: [0, 1]})
