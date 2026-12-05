@@ -2,7 +2,7 @@ import pytest
 
 import numpy as np
 
-from packet_network import stationary_distribution, packet_network_constructor
+from packet_network import stationary_distribution, packet_network_constructor, packet_type_constructor
 
 #Creates a valid example of a network as a dictionary for use in tests 
 def good_inputs():
@@ -47,6 +47,7 @@ def test_env_states_not_int():
         packet_network_constructor(input_dict["nodes"], input_dict["links"], [0, 1.0], input_dict["transition_matrix"], input_dict["energy_sets"], input_dict["flows"], input_dict["success_prob"])
 
 def test_env_states_are_range():
+
     input_dict = good_inputs()
     with pytest.raises(ValueError):
         packet_network_constructor(input_dict["nodes"], input_dict["links"], [1, 2], input_dict["transition_matrix"], input_dict["energy_sets"], input_dict["flows"], input_dict["success_prob"])
@@ -188,3 +189,13 @@ def test_stationary_example():
 def test_rank_failure():
     with pytest.raises(ValueError):
         stationary_distribution([[1, 0], [0, 1]])
+
+
+##########Packet Type Constructor Tests##########
+
+def test_packet_type_output():
+    input_dict = good_inputs()
+    network = packet_network_constructor(input_dict["nodes"], input_dict["links"], input_dict["env_states"], input_dict["transition_matrix"], input_dict["energy_sets"], input_dict["flows"], input_dict["success_prob"])
+    result = len(packet_type_constructor(network))
+    assert result == 8
+
