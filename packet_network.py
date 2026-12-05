@@ -142,6 +142,38 @@ def stationary_distribution(P):
     return result
 
 
+
+
+##########Packet States Constructor##########
+
+
+          
+     
+#Prune the types with max time-till-deadline and noncompatible environment state
+
+def packet_type_constructor(network):
+     flow_dict = network.graph["flows"]
+     nodes = list(network.nodes)
+     packet_type_list = []
+     for flow in flow_dict:
+          source_node = flow_dict[flow]["source"]
+          max_ttd = max(flow_dict[flow]["deadline"].values())
+          for node in nodes:
+               if nx.has_path(network, source_node, node) and node != flow_dict[flow]["destination"]:
+                    shortest_path_val = nx.shortest_path_length(network, source_node, node)
+                    for i in range(1, max_ttd - shortest_path_val +1):
+                         for j in network.graph["environment_states"]:
+                              packet_type_list += [(flow, node, i, j)]
+     return packet_type_list 
+
+
+     
+     
+          
+
+     
+
+
      
      
 
@@ -153,9 +185,6 @@ def stationary_distribution(P):
 
 
 
-if __name__ == "__main__":
-    M= np.array([[0.9, 0.1],
-              [0.5, 0.5]])
-    G = packet_network_constructor({"A": 5.0, "B": math.inf, "C": 3.0}, [("A", "B"), ("B", "C")], [0, 1] , M, {0: [0, 1, 2], 1: [0, 1]})
-    print(G.nodes(data=True))
-    print(G.has_edge("A", "B"), G.has_edge("B", "A"))
+#if __name__ == "__main__":
+
+     
