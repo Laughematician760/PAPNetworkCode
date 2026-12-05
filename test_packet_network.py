@@ -2,7 +2,7 @@ import pytest
 
 import numpy as np
 
-from packet_network import stationary_distribution, packet_network_constructor, packet_type_constructor
+from packet_network import stationary_distribution, packet_network_constructor, packet_type_constructor, node_action
 
 #Creates a valid example of a network as a dictionary for use in tests 
 def good_inputs():
@@ -198,4 +198,14 @@ def test_packet_type_output():
     network = packet_network_constructor(input_dict["nodes"], input_dict["links"], input_dict["env_states"], input_dict["transition_matrix"], input_dict["energy_sets"], input_dict["flows"], input_dict["success_prob"])
     result = len(packet_type_constructor(network))
     assert result == 8
+
+##########Node Action Tests#########
+
+def test_node_action_number():
+    input_dict = good_inputs()
+    network = packet_network_constructor(input_dict["nodes"], input_dict["links"], input_dict["env_states"], input_dict["transition_matrix"], input_dict["energy_sets"], input_dict["flows"], input_dict["success_prob"])
+    packet_type_list = packet_type_constructor(network)
+    result = len(node_action(network, packet_type_list)[('f1', 'A', 1, 0)])
+    assert result == 2
+
 
