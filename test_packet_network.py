@@ -208,4 +208,17 @@ def test_node_action_number():
     result = len(node_action(network, packet_type_list)[('f1', 'A', 1, 0)])
     assert result == 2
 
+def test_node_action_hold():
+    input_dict = good_inputs()
+    network = packet_network_constructor(input_dict["nodes"], input_dict["links"], input_dict["env_states"], input_dict["transition_matrix"], input_dict["energy_sets"], input_dict["flows"], input_dict["success_prob"])
+    packet_type_list = packet_type_constructor(network)
+    result = node_action(network, packet_type_list)[('f1', 'A', 1, 0)]
+    assert ("hold", 0) in result
+
+
+
+
+
+
+
 

@@ -51,7 +51,7 @@ def packet_network_constructor(nodes, links, env_states, transition_matrix, ener
         
     
     
-    ##########energy constraint checks###########
+##########energy constraint checks###########
     for name, energy_constr in nodes.items():
         if energy_constr < 0: 
              raise ValueError("Nodal energy constraints must be nonnegative.")
@@ -149,7 +149,7 @@ def stationary_distribution(P):
 
           
      
-#Prune the types with max time-till-deadline and noncompatible environment state
+#Prune the types with max time-till-deadline and noncompatible environment
 
 def packet_type_constructor(network):
      flow_dict = network.graph["flows"]
@@ -165,10 +165,90 @@ def packet_type_constructor(network):
                          for j in network.graph["environment_states"]:
                               packet_type_list += [(flow, node, i, j)]
      return packet_type_list 
+                         
+
+##########Node Action Constructor##########
+def node_action(network, packet_type_list):
+     packet_type_action_dict = {}
+     for packet_type in packet_type_list:
+          node = packet_type[1]
+          env_state = packet_type[3]
+          link_list = network.out_edges(node)
+          packet_action_list = [("hold", 0)]
+          if not list(link_list):
+               raise ValueError(f"Node {node!r} is a dead end node")
+          else:
+               for link in link_list:
+                    for energy in [ x for x in network.edges[link]["success_prob"][env_state].keys() if x != 0]:
+                         packet_action_list += [(link, energy)]
+          packet_type_action_dict[packet_type] = packet_action_list
+     return packet_type_action_dict
+
+
+
+
+##########C(p) constructor##########
+##########Leaves in the environment states for each packet type that gets collected##########
+def packet_type_link_checker(network, p_1, p_2):
+     return network.has_edge(p_2[1], p_1[1])
+
+
+def C_of_p(packet_type, packet_type_list, network):
+     flow_of_packet_type = packet_type[0]
+     node_of_packet_type = packet_type[1]
+     ttd_of_packet_type = packet_type[2]
+     same_node_C_of_packet_type = [p for p in packet_type_list if p[0] == flow_of_packet_type and node_of_packet_type == p[1] and p[2] - 1 == ttd_of_packet_type]
+     neighbors_C_of_packet_type = [p for p in packet_type_list if p[0] == flow_of_packet_type and packet_type_link_checker(network, packet_type, p) and ttd_of_packet_type == p[2] - 1]
+     contributing_list = same_node_C_of_packet_type + neighbors_C_of_packet_type
+     return contributing_list
+
+
+
+
+                    
+                    
+
+          
 
 
      
-     
+
+
+
+
+
+
+
+
+
+
+
+
+
+    ##########For Immediate Testing##########      
+
+def good_inputs():
+    input_dict = {}
+    input_dict["nodes"] = {"A": .5, "B": .5}
+    input_dict["links"] = [("A", "B"), ("B", "A")]
+    input_dict["env_states"] = [0, 1]
+    input_dict["transition_matrix"] = np.array([[0.9, 0.1],
+              [0.5, 0.5]])
+    input_dict["energy_sets"] = {0: [0, 1], 1: [0, 1]}
+    input_dict["flows"] = {"f1": {"source": "A", "destination": "B", "deadline":{0: 2, 1: 1}, "reward": {0: 1, 1: 2}, "arrival_rate":{0: 1, 1: 2}}, "f2":{"source": "B", "destination": "A", "deadline":{0: 2, 1: 1}, "reward": {0: 1, 1: 2}, "arrival_rate":{0: 1, 1: 2}}}
+    input_dict["success_prob"] = {("A", "B"): {0: {0 : 0, 1: .5} , 1: {0:0, 1: 1}}, ("B", "A"): {0: {0 : 0, 1: .5} , 1: {0:0, 1: 1}}}
+
+    return input_dict      
+
+
+input_dict = good_inputs()
+
+network = packet_network_constructor(input_dict["nodes"], input_dict["links"], input_dict["env_states"], input_dict["transition_matrix"], input_dict["energy_sets"], input_dict["flows"], input_dict["success_prob"])
+packet_type_list = packet_type_constructor(network)
+
+
+print(packet_type_list)
+
           
 
      
