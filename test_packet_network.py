@@ -2,7 +2,7 @@ import pytest
 
 import numpy as np
 
-from packet_network import stationary_distribution, packet_network_constructor, packet_type_constructor, node_action
+from packet_network import stationary_distribution, packet_network_constructor, packet_type_constructor, packet_action, variable_indexing
 
 #Creates a valid example of a network as a dictionary for use in tests 
 def good_inputs():
@@ -199,21 +199,49 @@ def test_packet_type_output():
     result = len(packet_type_constructor(network))
     assert result == 8
 
-##########Node Action Tests#########
+##########Packet Action Tests#########
 
-def test_node_action_number():
+def test_packet_action_number():
     input_dict = good_inputs()
     network = packet_network_constructor(input_dict["nodes"], input_dict["links"], input_dict["env_states"], input_dict["transition_matrix"], input_dict["energy_sets"], input_dict["flows"], input_dict["success_prob"])
     packet_type_list = packet_type_constructor(network)
-    result = len(node_action(network, packet_type_list)[('f1', 'A', 1, 0)])
+    result = len(packet_action(network, packet_type_list)[('f1', 'A', 1, 0)])
     assert result == 2
 
-def test_node_action_hold():
+def test_packet_action_hold():
     input_dict = good_inputs()
     network = packet_network_constructor(input_dict["nodes"], input_dict["links"], input_dict["env_states"], input_dict["transition_matrix"], input_dict["energy_sets"], input_dict["flows"], input_dict["success_prob"])
     packet_type_list = packet_type_constructor(network)
-    result = node_action(network, packet_type_list)[('f1', 'A', 1, 0)]
+    result = packet_action(network, packet_type_list)[('f1', 'A', 1, 0)]
     assert ("hold", 0) in result
+
+#########Variable Indexing Tests##########
+
+def test_len_of_indexing():
+    input_dict = good_inputs()
+    network = packet_network_constructor(input_dict["nodes"], input_dict["links"], input_dict["env_states"], input_dict["transition_matrix"], input_dict["energy_sets"], input_dict["flows"], input_dict["success_prob"])
+    packet_type_list = packet_type_constructor(network)
+    packet_action_dict = packet_action(network, packet_type_list)
+    result = variable_indexing(packet_type_list, packet_action_dict)
+    assert len(result[0]) == len(result[1])
+
+def test_variable_indexing():
+    input_dict = good_inputs()
+    network = packet_network_constructor(input_dict["nodes"], input_dict["links"], input_dict["env_states"], input_dict["transition_matrix"], input_dict["energy_sets"], input_dict["flows"], input_dict["success_prob"])
+    packet_type_list = packet_type_constructor(network)
+    packet_action_dict = packet_action(network, packet_type_list)
+    result = variable_indexing(packet_type_list, packet_action_dict)
+    for i in range(len(result[0])):
+        assert result[0][result[1][i]] == i
+
+
+
+
+
+
+
+
+
 
 
 

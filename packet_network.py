@@ -167,8 +167,8 @@ def packet_type_constructor(network):
      return packet_type_list 
                          
 
-##########Node Action Constructor##########
-def node_action(network, packet_type_list):
+##########Packet Action Constructor##########
+def packet_action(network, packet_type_list): 
      packet_type_action_dict = {}
      for packet_type in packet_type_list:
           node = packet_type[1]
@@ -201,6 +201,19 @@ def C_of_p(packet_type, packet_type_list, network):
      neighbors_C_of_packet_type = [p for p in packet_type_list if p[0] == flow_of_packet_type and packet_type_link_checker(network, packet_type, p) and ttd_of_packet_type == p[2] - 1]
      contributing_list = same_node_C_of_packet_type + neighbors_C_of_packet_type
      return contributing_list
+
+
+
+##########Indexing for the LP##########
+def variable_indexing(packet_type_list, packet_action_dict):
+     variable_to_index_dict = {}
+     for p in packet_type_list:
+          for a in packet_action_dict[p]:
+               variable_to_index_dict[(p, a)] = len(variable_to_index_dict)
+     index_to_variable_dict = {col: key for key, col in variable_to_index_dict.items()}
+     return variable_to_index_dict, index_to_variable_dict
+
+
 
 
 
@@ -245,9 +258,10 @@ input_dict = good_inputs()
 
 network = packet_network_constructor(input_dict["nodes"], input_dict["links"], input_dict["env_states"], input_dict["transition_matrix"], input_dict["energy_sets"], input_dict["flows"], input_dict["success_prob"])
 packet_type_list = packet_type_constructor(network)
+packet_actions = packet_action(network, packet_type_list)
 
 
-print(packet_type_list)
+print(packet_actions)
 
           
 
