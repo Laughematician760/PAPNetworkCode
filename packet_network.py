@@ -230,12 +230,11 @@ def variable_indexing(packet_type_list, packet_action_dict):
      return variable_to_index_dict, index_to_variable_dict
 
 
-
 ##########LP Constructor##########
 
 
-#####objective function coefficient#####
-def objective_function_c_vector(network, packet_type_list, index_to_variable_dict):
+##########Objective Function Coefficient Constructor##########
+def objective_function_c_vector(network, packet_type_list,  index_to_variable_dict):
      one_away_dict = one_link_from_reward(network, packet_type_list)
      c = np.zeros(len(index_to_variable_dict))
      flows_dict = network.graph["flows"]
@@ -257,7 +256,48 @@ def objective_function_c_vector(network, packet_type_list, index_to_variable_dic
                c[i] = -reward*succ_prob
 
      return c 
+##########Helpers to Energy Constraint Inequality Matrix##########
+def energy_constraint_vector(network):
+     node_list = list(network.nodes)
+     return [network.nodes[node]["energy_constr"] for node in node_list]
 
+def node_index_dict(network):
+     node_list = list(network.nodes)
+     node_to_index_dict = {}
+     for i in range(len(node_list)):
+          node_to_index_dict[node_list[i]] = i
+     index_to_node_dict = {i: node for node, i in node_to_index_dict.items()}
+     return index_to_node_dict, node_to_index_dict
+
+##########Constructor for Energy Constraint Inequality Matrix##########
+def energy_constraint_inequality_matrix(index_to_variable_dict, node_to_index_dict):
+     A_ub = []
+     for node in node_to_index_dict:
+          energy_coeff_list = []
+          for i in index_to_variable_dict:
+               packet_action_pair = index_to_variable_dict[i]
+               if packet_action_pair[0][1] == node:
+                    energy_coeff_list += [packet_action_pair[1][1]]
+               else: 
+                    energy_coeff_list += [0]
+          A_ub.append(energy_coeff_list)
+     return np.array(A_ub)
+
+
+##########Constructor For Flow Equations##########
+
+
+
+
+
+     
+
+
+
+
+
+     
+     
 
 
 
@@ -289,46 +329,33 @@ def objective_function_c_vector(network, packet_type_list, index_to_variable_dic
 
 
     ##########For Immediate Testing##########      
+if __name__ == "__main__":
+     def good_inputs():
+          input_dict = {}
+          input_dict["nodes"] = {"A": .5, "B": .5}
+          input_dict["links"] = [("A", "B"), ("B", "A")]
+          input_dict["env_states"] = [0, 1]
+          input_dict["transition_matrix"] = np.array([[0.9, 0.1],
+                    [0.5, 0.5]])
+          input_dict["energy_sets"] = {0: [0, 1], 1: [0, 1]}
+          input_dict["flows"] = {"f1": {"source": "A", "destination": "B", "deadline":{0: 2, 1: 1}, "reward": {0: 1, 1: 2}, "arrival_rate":{0: 1, 1: 2}}, "f2":{"source": "B", "destination": "A", "deadline":{0: 2, 1: 1}, "reward": {0: 1, 1: 2}, "arrival_rate":{0: 1, 1: 2}}}
+          input_dict["success_prob"] = {("A", "B"): {0: {0 : 0, 1: .5} , 1: {0:0, 1: 1}}, ("B", "A"): {0: {0 : 0, 1: .5} , 1: {0:0, 1: 1}}}
 
-def good_inputs():
-    input_dict = {}
-    input_dict["nodes"] = {"A": .5, "B": .5}
-    input_dict["links"] = [("A", "B"), ("B", "A")]
-    input_dict["env_states"] = [0, 1]
-    input_dict["transition_matrix"] = np.array([[0.9, 0.1],
-              [0.5, 0.5]])
-    input_dict["energy_sets"] = {0: [0, 1], 1: [0, 1]}
-    input_dict["flows"] = {"f1": {"source": "A", "destination": "B", "deadline":{0: 2, 1: 1}, "reward": {0: 1, 1: 2}, "arrival_rate":{0: 1, 1: 2}}, "f2":{"source": "B", "destination": "A", "deadline":{0: 2, 1: 1}, "reward": {0: 1, 1: 2}, "arrival_rate":{0: 1, 1: 2}}}
-    input_dict["success_prob"] = {("A", "B"): {0: {0 : 0, 1: .5} , 1: {0:0, 1: 1}}, ("B", "A"): {0: {0 : 0, 1: .5} , 1: {0:0, 1: 1}}}
-
-    return input_dict      
-
-
-input_dict = good_inputs()
-
-network = packet_network_constructor(input_dict["nodes"], input_dict["links"], input_dict["env_states"], input_dict["transition_matrix"], input_dict["energy_sets"], input_dict["flows"], input_dict["success_prob"])
-packet_type_list = packet_type_constructor(network)
-packet_actions = packet_action(network, packet_type_list)
+          return input_dict      
 
 
-print(packet_actions)
+     input_dict = good_inputs()
 
-          
+     network = packet_network_constructor(input_dict["nodes"], input_dict["links"], input_dict["env_states"], input_dict["transition_matrix"], input_dict["energy_sets"], input_dict["flows"], input_dict["success_prob"])
+     packet_type_list = packet_type_constructor(network)
+     packet_actions = packet_action(network, packet_type_list)
+
+
+     print(packet_actions)
 
      
 
 
-     
-     
 
-
-
-        
-
-#########Example for testing##########
-
-
-
-#if __name__ == "__main__":
 
      

@@ -2,7 +2,7 @@ import pytest
 
 import numpy as np
 
-from packet_network import stationary_distribution, packet_network_constructor, packet_type_constructor, packet_action, variable_indexing, objective_function_c_vector, one_link_from_reward
+from packet_network import stationary_distribution, packet_network_constructor, packet_type_constructor, packet_action, variable_indexing, objective_function_c_vector, one_link_from_reward, energy_constraint_vector, node_index_dict, energy_constraint_inequality_matrix
 
 #Creates a valid example of a network as a dictionary for use in tests 
 def good_inputs():
@@ -252,6 +252,39 @@ def test_objective_c_nonzero_vals():
             assert result[i] == pytest.approx(0)
         else:
             assert result[i] == pytest.approx(reward_dict[env_action_pair])
+
+##########Test Energy Constraint Matrix##########
+
+def test_energy_constraint_vector():
+    input_dict = good_inputs()
+    network = packet_network_constructor(input_dict["nodes"], input_dict["links"], input_dict["env_states"], input_dict["transition_matrix"], input_dict["energy_sets"], input_dict["flows"], input_dict["success_prob"])
+    result = energy_constraint_vector(network)
+    assert result == pytest.approx([.5, .5])
+
+def test_energy_constr_matrix_row_size():
+    input_dict = good_inputs()
+    network = packet_network_constructor(input_dict["nodes"], input_dict["links"], input_dict["env_states"], input_dict["transition_matrix"], input_dict["energy_sets"], input_dict["flows"], input_dict["success_prob"])
+    packet_type_list = packet_type_constructor(network)
+    packet_action_dict = packet_action(network, packet_type_list)
+    index_to_variable_dict =  variable_indexing(packet_type_list, packet_action_dict)[1]
+    node_to_index_dict = node_index_dict(network)[1]
+    result = energy_constraint_inequality_matrix(index_to_variable_dict, node_to_index_dict)
+    assert result.shape[0] == 2
+
+def test_energy_constr_matrix_column_size():
+    input_dict = good_inputs()
+    network = packet_network_constructor(input_dict["nodes"], input_dict["links"], input_dict["env_states"], input_dict["transition_matrix"], input_dict["energy_sets"], input_dict["flows"], input_dict["success_prob"])
+    packet_type_list = packet_type_constructor(network)
+    packet_action_dict = packet_action(network, packet_type_list)
+    index_to_variable_dict =  variable_indexing(packet_type_list, packet_action_dict)[1]
+    node_to_index_dict = node_index_dict(network)[1]
+    result = energy_constraint_inequality_matrix(index_to_variable_dict, node_to_index_dict)
+    assert result.shape[1] == len(index_to_variable_dict)
+
+
+
+
+
 
 
 
