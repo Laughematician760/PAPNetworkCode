@@ -4,6 +4,8 @@ import numpy as np
 
 import scipy as sp
 
+from scipy.optimize import linprog
+
 import math
 
 def transition_matrix_check(P):
@@ -157,14 +159,17 @@ def packet_type_constructor(network):
      packet_type_list = []
      for flow in flow_dict:
           source_node = flow_dict[flow]["source"]
-          max_ttd = max(flow_dict[flow]["deadline"].values())
+          deadline_dict = flow_dict[flow]["deadline"]                      # NEW
+          max_ttd = max(deadline_dict.values())
           for node in nodes:
                if nx.has_path(network, source_node, node) and node != flow_dict[flow]["destination"]:
                     shortest_path_val = nx.shortest_path_length(network, source_node, node)
                     for i in range(1, max_ttd - shortest_path_val +1):
                          for j in network.graph["environment_states"]:
+                              if node == source_node and i == max_ttd and deadline_dict[j] != max_ttd:
+                                   continue                                                         
                               packet_type_list += [(flow, node, i, j)]
-     return packet_type_list 
+     return packet_type_list
                          
 
 ##########Packet Action Constructor##########
@@ -285,6 +290,174 @@ def energy_constraint_inequality_matrix(index_to_variable_dict, node_to_index_di
 
 
 ##########Constructor For Flow Equations##########
+
+###########Helper Functions for Flow Equations##########
+def action_success_prob(network, action, env_state):
+     if action[0] == "hold":
+          return 0
+     else:
+          link = action[0]
+          energy = action[1]
+          succ_prob = network.edges[link]["success_prob"][env_state][energy] 
+     return succ_prob
+
+def flow_eqn_matrix_row(network, packet_type, packet_type_list, packet_action_dict, variable_to_index_dict):
+     row = np.zeros(len(variable_to_index_dict))
+     for a in packet_action_dict[packet_type]:
+          row[variable_to_index_dict[(packet_type, a)]] = 1
+     C_p = C_of_p(packet_type, packet_type_list, network)
+     for p_prime in C_p:
+          y_prime = p_prime[3]
+          P = network.graph["transition_matrix"][y_prime][packet_type[3]]
+          if packet_type[1] == p_prime[1]:
+               for a_prime in packet_action_dict[p_prime]:
+                    row[variable_to_index_dict[(p_prime, a_prime)]] -= P*(1-action_success_prob(network, a_prime, y_prime))
+          else:
+               for a_prime in packet_action_dict[p_prime]:
+                    if a_prime[0] != "hold" and a_prime[0][1] == packet_type[1]:
+                         row[variable_to_index_dict[(p_prime, a_prime)]] -= P*action_success_prob(network, a_prime, y_prime)
+
+     return row
+
+
+def flow_eqn_rhs(network, packet_type, psi):
+     v = packet_type[1]
+     y = packet_type[3]
+     f = packet_type[0]
+     flows = network.graph["flows"]
+     if v == flows[f]["source"] and packet_type[2] == flows[f]["deadline"][y]:
+          return flows[f]["arrival_rate"][y]*psi[y]
+     else:
+          return 0
+
+def flow_balance_constraints(network, packet_type_list, packet_action_dict, variable_to_index_dict):
+     psi = stationary_distribution(network.graph["transition_matrix"])
+     rows = []
+     rhs = []
+     for packet_type in packet_type_list:
+          rows.append(flow_eqn_matrix_row(network, packet_type, packet_type_list, packet_action_dict, variable_to_index_dict))
+          rhs.append(flow_eqn_rhs(network, packet_type, psi))
+     return np.array(rows), np.array(rhs)
+
+
+def LP_solution(network):
+     packet_type_list = packet_type_constructor(network)
+     packet_action_dict = packet_action(network, packet_type_list)
+     variable_to_index_dict, index_to_variable_dict = variable_indexing(packet_type_list, packet_action_dict)
+     c = objective_function_c_vector(network, packet_type_list,  index_to_variable_dict)
+     b_ub = energy_constraint_vector(network)
+     index_to_node_dict, node_to_index_dict = node_index_dict(network)
+     A_ub = energy_constraint_inequality_matrix(index_to_variable_dict, node_to_index_dict)
+     A_eq, b_eq = flow_balance_constraints(network, packet_type_list, packet_action_dict, variable_to_index_dict)
+     res = linprog(c, A_ub=A_ub, b_ub=b_ub, A_eq=A_eq, b_eq=b_eq, bounds=(0, None), method="highs")
+     if res.status !=0:
+          raise ValueError(f"LP not solved: {res.message}")
+     else:
+          return res, packet_type_list, packet_action_dict, variable_to_index_dict
+
+
+def optimal_policy(res, packet_type_list, packet_action_dict, variable_to_index_dict):
+     policy_dict = {}
+     for p in packet_type_list:
+          Q_denominator = 0
+          for a in packet_action_dict[p]:
+               Q_denominator += res.x[variable_to_index_dict[(p, a)]]
+          policy_dict[p] = {}
+          if Q_denominator > 1e-12:
+               for a in packet_action_dict[p]:
+                    policy_dict[p][a] = res.x[variable_to_index_dict[(p, a)]] / Q_denominator
+          else:
+               for a in packet_action_dict[p]:
+                    if a == ("hold", 0):
+                         policy_dict[p][a] = 1
+                    else:
+                         policy_dict[p][a] = 0
+     return policy_dict
+
+
+
+##########Line Network Inputs (Section 6 of the paper)##########
+def line_network_inputs(k):
+     input_dict = {}
+     node_list = ["A"] + [str(i) for i in range(1, k + 1)] + ["B"]
+     input_dict["nodes"] = {}
+     for node in node_list:
+          input_dict["nodes"][node] = 0.5
+     input_dict["links"] = []
+     for i in range(len(node_list) - 1):
+          input_dict["links"] += [(node_list[i], node_list[i + 1])]
+          input_dict["links"] += [(node_list[i + 1], node_list[i])]
+     input_dict["env_states"] = [0, 1]
+     input_dict["transition_matrix"] = np.array([[0.8, 0.2],
+                                                 [0.3, 0.7]])
+     input_dict["energy_sets"] = {0: [0, 1], 1: [0, 1]}
+     input_dict["flows"] = {"f1": {"source": "A", "destination": "B", "deadline": {0: k + 1, 1: k + 1}, "reward": {0: 1, 1: 1.5}, "arrival_rate": {0: 0.4, 1: 0.3}},
+                            "f2": {"source": "B", "destination": "A", "deadline": {0: k + 1, 1: k + 1}, "reward": {0: 1, 1: 1}, "arrival_rate": {0: 0.3, 1: 0.2}}}
+     input_dict["success_prob"] = {}
+     for link in input_dict["links"]:
+          input_dict["success_prob"][link] = {0: {0: 0, 1: 0.8}, 1: {0: 0, 1: 0.4}}
+     return input_dict
+
+
+##########Experiments##########
+if __name__ == "__main__":
+     # Small example: print the optimal policy
+     input_dict = line_network_inputs(1)
+     network = packet_network_constructor(input_dict["nodes"], input_dict["links"], input_dict["env_states"], input_dict["transition_matrix"], input_dict["energy_sets"], input_dict["flows"], input_dict["success_prob"])
+     res, packet_type_list, packet_action_dict, variable_to_index_dict = LP_solution(network)
+     policy = optimal_policy(res, packet_type_list, packet_action_dict, variable_to_index_dict)
+     print("Line network with k = 1: optimal reward =", round(-res.fun, 4))
+     for p in policy:
+          print(p, {a: round(float(policy[p][a]), 3) for a in policy[p]})
+
+     # Timing experiment: k = 0, ..., 40
+     print()
+     print("k   packet types   variables   reward     build+solve (ms)")
+     for k in range(0, 41):
+          input_dict = line_network_inputs(k)
+          start = time.perf_counter()
+          network = packet_network_constructor(input_dict["nodes"], input_dict["links"], input_dict["env_states"], input_dict["transition_matrix"], input_dict["energy_sets"], input_dict["flows"], input_dict["success_prob"])
+          res, packet_type_list, packet_action_dict, variable_to_index_dict = LP_solution(network)
+          policy = optimal_policy(res, packet_type_list, packet_action_dict, variable_to_index_dict)
+          elapsed_ms = (time.perf_counter() - start) * 1000
+          print(f"{k:<4}{len(packet_type_list):<15}{len(variable_to_index_dict):<12}{-res.fun:<11.4f}{elapsed_ms:.1f}")
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                         
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
