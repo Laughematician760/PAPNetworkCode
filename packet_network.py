@@ -23,7 +23,7 @@ def packet_network_constructor(nodes, links, env_states, transition_matrix, ener
     network = nx.DiGraph()
     l = len(env_states)
 
-    ##########Transition matrix check function
+    ##########Transition matrix check function##########
     transition_matrix = transition_matrix_check(transition_matrix)
 
     if transition_matrix.shape[0] != l or transition_matrix.shape[1] != l:
@@ -203,6 +203,22 @@ def C_of_p(packet_type, packet_type_list, network):
      return contributing_list
 
 
+##########D_f constructor##########
+
+def one_link_from_reward(network, packet_type_list):
+     flows = network.graph["flows"]
+     flow_dest_dict = {f: flows[f]["destination"] for f in flows}
+     one_away_dict = {f: [] for f in flows}
+     for packet in packet_type_list:
+          if network.has_edge(packet[1], flow_dest_dict[packet[0]]):
+               one_away_dict[packet[0]].append(packet)
+     return one_away_dict
+
+
+
+
+
+
 
 ##########Indexing for the LP##########
 def variable_indexing(packet_type_list, packet_action_dict):
@@ -212,6 +228,40 @@ def variable_indexing(packet_type_list, packet_action_dict):
                variable_to_index_dict[(p, a)] = len(variable_to_index_dict)
      index_to_variable_dict = {col: key for key, col in variable_to_index_dict.items()}
      return variable_to_index_dict, index_to_variable_dict
+
+
+
+##########LP Constructor##########
+
+
+#####objective function coefficient#####
+def objective_function_c_vector(network, packet_type_list, index_to_variable_dict):
+     one_away_dict = one_link_from_reward(network, packet_type_list)
+     c = np.zeros(len(index_to_variable_dict))
+     flows_dict = network.graph["flows"]
+     
+     for i in index_to_variable_dict:
+          packet_pair = index_to_variable_dict[i]
+          flow = index_to_variable_dict[i][0][0]
+          packet_node = packet_pair[0][1]
+          action = packet_pair[1]
+          packet_flow = packet_pair[0][0]
+          packet_env_state = packet_pair[0][3]
+          packet_dest_node = flows_dict[packet_flow]["destination"]
+          if packet_pair[0] not in one_away_dict[flow] or packet_pair[1][0] == "hold" or packet_pair[1][0][1] != packet_dest_node:
+               c[i] = 0
+          else:
+               link = (packet_node, packet_dest_node)
+               reward = flows_dict[packet_flow]["reward"][packet_env_state]
+               succ_prob = network.edges[link]["success_prob"][packet_env_state][action[1]]
+               c[i] = -reward*succ_prob
+
+     return c 
+
+
+
+
+
 
 
 
