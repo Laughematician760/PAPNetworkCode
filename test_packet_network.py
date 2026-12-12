@@ -2,7 +2,7 @@ import pytest
 
 import numpy as np
 
-from packet_network import stationary_distribution, packet_network_constructor, packet_type_constructor, packet_action, variable_indexing
+from packet_network import stationary_distribution, packet_network_constructor, packet_type_constructor, packet_action, variable_indexing, objective_function_c_vector, one_link_from_reward
 
 #Creates a valid example of a network as a dictionary for use in tests 
 def good_inputs():
@@ -233,6 +233,32 @@ def test_variable_indexing():
     result = variable_indexing(packet_type_list, packet_action_dict)
     for i in range(len(result[0])):
         assert result[0][result[1][i]] == i
+
+
+##########Objective Function Vector Tests##########
+def test_objective_c_nonzero_vals():
+    input_dict = good_inputs()
+    network = packet_network_constructor(input_dict["nodes"], input_dict["links"], input_dict["env_states"], input_dict["transition_matrix"], input_dict["energy_sets"], input_dict["flows"], input_dict["success_prob"])
+    packet_type_list = packet_type_constructor(network)
+    packet_action_dict = packet_action(network, packet_type_list)
+    nonzero_index_packet_types = one_link_from_reward(network, packet_type_list)
+    index_to_variable_dict = variable_indexing(packet_type_list, packet_action_dict)[1]
+    reward_dict = {(0, 0): 0, (0, 1): 0, (1, 0): -.5, (1, 1): -2}
+    result = objective_function_c_vector(network, packet_type_list, index_to_variable_dict)
+    for i in range(len(result)):
+        packet_pair = index_to_variable_dict[i]
+        env_action_pair = (packet_pair[1][1], packet_pair[0][3])
+        if env_action_pair[0] == 0:
+            assert result[i] == pytest.approx(0)
+        else:
+            assert result[i] == pytest.approx(reward_dict[env_action_pair])
+
+
+
+
+
+
+
 
 
 
